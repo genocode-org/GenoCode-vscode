@@ -1,5 +1,12 @@
 # Changes
 
+## 0.14.5
+
+- A new `music` value, `position`: how many seconds into the song it is, with hover help and
+  completion after `music.`. A creature can use it to tell a story that follows the song, whenever
+  the dance started.
+- Uses GenoCode core 0.11.11 and render 0.14.0.
+
 ## 0.14.4
 
 - The Marketplace page mentions tidy pasting: code pasted into a `.genie` file comes in with one
