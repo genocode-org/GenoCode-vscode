@@ -6,8 +6,9 @@ name: Release
 #
 # The Marketplace is signed in to with Microsoft Entra ID, with no token kept: GitHub's OIDC token
 # is exchanged for one of an Entra ID app registration, which is a Contributor of the `genocode`
-# publisher. Open VSX still uses a token, the repository secret OVSX_PAT (for the `genocode`
-# namespace).
+# publisher. Open VSX works the same way, with no token kept: the `genocode` namespace trusts this
+# repository's release.yml (in the `marketplace` environment) as a trusted publisher on open-vsx.org,
+# and ovsx exchanges GitHub's OIDC token for a short-lived publishing one.
 #
 # Setting up the Marketplace sign-in, once:
 #   1. In the Azure portal, Microsoft Entra ID > App registrations > New registration (this
@@ -34,7 +35,7 @@ on:
 
 permissions:
   contents: write
-  # For azure/login to exchange GitHub's OIDC token for an Entra ID one.
+  # For azure/login and ovsx to exchange GitHub's OIDC token for an Entra ID or Open VSX one.
   id-token: write
 
 jobs:
@@ -85,9 +86,7 @@ jobs:
         run: npx -w genocode vsce publish --azure-credential --packagePath "$GITHUB_WORKSPACE/$VSIX"
       - name: Publish to Open VSX
         if: env.RELEASE == 'true'
-        run: npx -w genocode ovsx publish "$GITHUB_WORKSPACE/$VSIX"
-        env:
-          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: npx -w genocode ovsx publish --trusted-publishing "$GITHUB_WORKSPACE/$VSIX"
       - name: Attach the .vsix to a GitHub release
         if: env.RELEASE == 'true'
         run: gh release create "$GITHUB_REF_NAME" "$VSIX" --title "$GITHUB_REF_NAME" --notes-file packages/vscode/CHANGELOG.md
