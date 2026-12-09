@@ -1,5 +1,10 @@
 # Changes
 
+## 0.14.6
+
+- No changes to the extension. It is now published to Open VSX with trusted publishing, so no
+  long-lived token is kept.
+
 ## 0.14.5
 
 - A new `music` value, `position`: how many seconds into the song it is, with hover help and
