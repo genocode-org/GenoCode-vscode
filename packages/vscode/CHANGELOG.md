@@ -1,5 +1,11 @@
 # Changes
 
+## 0.14.7
+
+- The preview draws a stroke whose points step sideways along the turtle (such as with
+  `move (1, 0, 0)`). Before, a straight stroke laid that way didn't show at all.
+- Uses GenoCode render 0.14.1.
+
 ## 0.14.6
 
 - No changes to the extension. It is now published to Open VSX with trusted publishing, so no
