@@ -9,6 +9,8 @@ import {
   TextDocumentSyncKind,
   type Connection,
 } from "vscode-languageserver/node";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import {
   checkDocument,
@@ -21,6 +23,7 @@ import {
   formatting,
   highlights,
   hover,
+  kitUris,
   references,
   renameTarget,
   renaming,
@@ -40,9 +43,23 @@ export function startServer(connection: Connection = createConnection(ProposedFe
     if (!document) return undefined;
     const last = checked.get(uri);
     if (last && last.version === document.version) return last.checked;
-    const next = checkDocument(document);
+    const next = checkDocument(document, (name) => kitText(uri, name));
     checked.set(uri, { version: document.version, checked: next });
     return next;
+  };
+
+  /** The kit `name` as the file at `uri` finds it: an open file's text first, else the disk's. */
+  const kitText = (uri: string, name: string): string | undefined => {
+    for (const at of kitUris(uri, name)) {
+      const open = documents.get(at);
+      if (open) return open.getText();
+      try {
+        if (at.startsWith("file:")) return readFileSync(fileURLToPath(at), "utf8");
+      } catch {
+        // not there: try the next place
+      }
+    }
+    return undefined;
   };
 
   connection.onInitialize(() => ({
@@ -65,6 +82,15 @@ export function startServer(connection: Connection = createConnection(ProposedFe
   documents.onDidChangeContent(({ document }) => {
     const c = checkedOf(document.uri);
     if (c) void connection.sendDiagnostics({ uri: document.uri, diagnostics: diagnostics(c) });
+    // A kit that changed changes the files that use it: check the other open files again.
+    if (c?.program.file.kind !== "kit") return;
+    for (const other of documents.all()) {
+      if (other.uri === document.uri) continue;
+      checked.delete(other.uri);
+      const again = checkedOf(other.uri);
+      if (again)
+        void connection.sendDiagnostics({ uri: other.uri, diagnostics: diagnostics(again) });
+    }
   });
   documents.onDidClose(({ document }) => {
     checked.delete(document.uri);

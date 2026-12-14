@@ -116,6 +116,18 @@ describe("the grammar", () => {
     expect(scopeOf("let spin = 1", "spin")).toBe("variable.other.declaration");
   });
 
+  it("colours kits", () => {
+    expect(colours("use Sea tentacle 2 {")[0]).toEqual(["use", "storage.type"]);
+    expect(colours("kit Sea")).toEqual([
+      ["kit", "storage.type"],
+      ["Sea", "entity.name.type"],
+    ]);
+    expect(scopeOf("part tentacle(n) version 2 {", "version")).toBe("storage.modifier.version");
+    // Elsewhere they're ordinary names.
+    expect(scopeOf("let version = 3", "version")).toBe("variable.other.declaration");
+    expect(scopeOf("forward use * 2", "use")).toBe("source");
+  });
+
   it("colours pattern code", () => {
     expect(colours("pattern Ripples")).toEqual([
       ["pattern", "storage.type"],

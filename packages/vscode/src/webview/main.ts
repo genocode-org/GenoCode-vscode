@@ -53,6 +53,9 @@ let variant = "";
 let liveFrame = 0;
 /** The file as last saved, to tell which genes have changed since; empty when never saved. */
 let saved: { text: string; program?: CheckResult } = { text: "" };
+/** The kits the file on show uses, by name, as the extension found them (LANGUAGE.md 3.1). */
+let kits: Record<string, string> = {};
+const withKits = { kits: (name: string) => kits[name] };
 /** What the variant name being asked for is for: a variant of the changes, or an empty one. */
 let naming: "changes" | "empty" | undefined;
 /** A variant just made, whose block the code's cursor goes to once it's on show. */
@@ -85,13 +88,22 @@ let morphFrame = 0;
 /** What the extension sends: the text to show (`another` when it's from a different file), or
  * where the cursor has moved to. */
 type FromExtension =
-  | { type: "show"; text: string; version: number; another?: boolean }
+  | {
+      type: "show";
+      text: string;
+      version: number;
+      another?: boolean;
+      kits?: Record<string, string>;
+    }
   | { type: "cursor"; at: number; version: number }
   | { type: "saved"; text: string }
   | { type: "variant-named"; name: string; version: number };
 
 window.addEventListener("message", (e: MessageEvent<FromExtension>) => {
-  if (e.data.type === "show") show(e.data.text, e.data.version, e.data.another);
+  if (e.data.type === "show") {
+    kits = e.data.kits ?? {};
+    show(e.data.text, e.data.version, e.data.another);
+  }
   if (e.data.type === "cursor") cursorMoved(e.data.at, e.data.version);
   if (e.data.type === "saved") {
     saved = { text: e.data.text };
@@ -195,7 +207,7 @@ $<HTMLInputElement>("speed").addEventListener("input", (e) => {
 vscode.postMessage({ type: "ready" });
 
 function show(text: string, version: number, another = false): void {
-  const program = check(text);
+  const program = check(text, withKits);
   const errors = program.diagnostics.filter((d) => d.severity === "error").length;
   if (!program.ok || program.file.kind === "dance") {
     if (program.file.kind === "dance" && program.ok) {
@@ -508,7 +520,7 @@ function makeVariant(name: string, version: number): void {
  */
 function changesSinceSaved(): { values: Map<string, Value>; putBack: Edit[] } | undefined {
   if (!shown || saved.text === "") return undefined;
-  saved.program ??= check(saved.text);
+  saved.program ??= check(saved.text, withKits);
   const base = saved.program;
   const p = shown.program;
   const now = p.variants.find((v) => v.name === variant);

@@ -81,6 +81,15 @@ const PATTERN_WORDS = [
   },
 ];
 
+/** Kits' words (section 3.1). They aren't keywords either: `kit` and `use` are coloured before a
+ * name, as declarations are, and `version` only before its number. */
+const KIT_WORDS = [
+  {
+    match: "\\b(version)\\s+(?=\\d)",
+    captures: { 1: { name: "storage.modifier.version.genocode" } },
+  },
+];
+
 const words = (list) => `\\b(?:${[...list].sort((a, b) => b.length - a.length).join("|")})\\b`;
 
 /** The grammar, as the JSON VS Code reads. */
@@ -123,8 +132,8 @@ export function grammar() {
         patterns: [
           {
             // `creature Star`, `background Night`, `dance Groove`, `variant Spring`, `pattern
-            // Ripples` (but not the call `pattern(…)`)
-            match: `\\b(creature|background|dance|variant|pattern)\\s+(${NAME})`,
+            // Ripples`, `kit Sea`, `use Sea` (but not the call `pattern(…)`)
+            match: `\\b(creature|background|dance|variant|pattern|kit|use)\\s+(${NAME})`,
             captures: {
               1: { name: "storage.type.genocode" },
               2: { name: "entity.name.type.genocode" },
@@ -178,6 +187,7 @@ export function grammar() {
           { include: "#strings" },
           { include: "#members" },
           ...PATTERN_WORDS,
+          ...KIT_WORDS,
           ...Object.entries(KEYWORD_GROUPS).map(([scope, list]) => ({
             match: words(list),
             name: `${scope}.genocode`,

@@ -18,6 +18,7 @@ import {
   formatting,
   highlights,
   hover,
+  kitUris,
   references,
   renameTarget,
   renaming,
@@ -276,5 +277,27 @@ describe("colours", () => {
     // The hex colour was written with an alpha, so it keeps one.
     expect(labels(hex!)[0]).toBe("#0000ffff");
     expect(labels(name!)[0]).toBe("blue");
+  });
+});
+
+describe("kits", () => {
+  const doc = (text: string) => TextDocument.create("file:///sea/Squid.genie", "genocode", 1, text);
+
+  it("looks for a kit beside the file, then in a kits folder", () => {
+    expect(kitUris("file:///sea/Squid.genie", "Sea")).toEqual([
+      "file:///sea/Sea.genie",
+      "file:///sea/kits/Sea.genie",
+    ]);
+    expect(kitUris("untitled:Untitled-1", "Sea")).toEqual([]);
+  });
+
+  it("checks a creature with the kits it's given, and says which kit is missing", () => {
+    const squid = doc("creature Squid\nuse Sea\n\ntentacle\n");
+    const kit = "kit Sea\n\npart tentacle {\n  lay\n}\n";
+    expect(diagnostics(checkDocument(squid, (name) => (name === "Sea" ? kit : undefined)))).toEqual(
+      [],
+    );
+    const [missing] = diagnostics(checkDocument(squid));
+    expect(missing!.message).toMatch(/There's no kit called `Sea`/);
   });
 });

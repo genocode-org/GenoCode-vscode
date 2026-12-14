@@ -8,6 +8,7 @@ export const SECTIONS: ReadonlyMap<string, string> = new Map([
   ["1", "1-overview"],
   ["2", "2-a-first-creature"],
   ["3", "3-files"],
+  ["3.1", "31-kits"],
   ["4", "4-lexical-structure"],
   ["5", "5-values-and-types"],
   ["6", "6-genes"],

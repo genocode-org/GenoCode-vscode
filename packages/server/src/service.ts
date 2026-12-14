@@ -52,8 +52,27 @@ export interface Checked {
   program: CheckResult;
 }
 
-export function checkDocument(document: TextDocument): Checked {
-  return { document, program: check(document.getText()) };
+/**
+ * Checks a document. A file that uses kits finds each in its own `kit { }` blocks, then through
+ * `kits` (docs/LANGUAGE.md section 3.1).
+ */
+export function checkDocument(
+  document: TextDocument,
+  kits?: (name: string) => string | undefined,
+): Checked {
+  return { document, program: check(document.getText(), kits ? { kits } : {}) };
+}
+
+/**
+ * Where a file looks for the kit called `name`, in order: `Name.genie` in its own folder, then in
+ * a `kits` folder beside it.
+ */
+export function kitUris(uri: string, name: string): string[] {
+  try {
+    return [new URL(`${name}.genie`, uri).href, new URL(`kits/${name}.genie`, uri).href];
+  } catch {
+    return []; // an untitled file has no folder
+  }
 }
 
 const rangeOf = (document: TextDocument, span: Span): Range => ({

@@ -3,6 +3,7 @@
 export { startServer } from "./server.js";
 export {
   checkDocument,
+  kitUris,
   completions,
   diagnostics,
   foldingRanges,
