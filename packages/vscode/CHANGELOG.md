@@ -1,5 +1,16 @@
 # Changes
 
+## 0.15.0
+
+- Kits: a creature that says `use Sea` takes parts, functions, patterns and genes from the kit
+  `Sea`. The extension finds it as `Sea.genie` in the creature's folder, then in a `kits` folder
+  beside it, using an open kit's text before it's saved. Errors, hover help and the preview all
+  use it, and the preview shows controls for the kit's genes. Editing a kit checks and redraws the
+  creatures open beside it.
+- `kit`, `use` and `version` are coloured where they're used for kits, and stay ordinary names
+  elsewhere.
+- Uses GenoCode core 0.12.0, render 0.15.0 and controls 0.5.0.
+
 ## 0.14.7
 
 - The preview draws a stroke whose points step sideways along the turtle (such as with
