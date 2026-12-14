@@ -14,6 +14,9 @@ dance to music. Creature files end in `.genie`.
   into mutants of it). The preview follows the cursor: inside a variant's block it shows that
   variant. Buttons turn it to the front, back, sides, top or bottom. A pattern file is shown as a
   ball wearing it.
+- **Kits:** a creature that says `use Sea` finds the kit in `Sea.genie` beside it, or in a `kits`
+  folder beside it, for its errors and its preview. Edit the kit in another tab and the creature
+  follows, even before you save.
 - **Colours** for keywords, genes, parts, built-in functions, colour names, numbers and comments.
 - **Errors as you type**, with the same checker the GenoCode app uses.
 - **Help on hover** for every keyword, built-in, gene and part, with a link to its section of the
