@@ -66,7 +66,12 @@ export class Preview {
       panel.onDidDispose(() => this.dispose()),
       panel.webview.onDidReceiveMessage((m: FromPanel) => void this.receive(m)),
       workspace.onDidChangeTextDocument((e) => {
-        if (e.document === this.document) this.sendSoon();
+        // A kit that changes changes the creature that uses it.
+        if (
+          e.document === this.document ||
+          (isGenie(e.document) && this.kitUris.has(e.document.uri.toString()))
+        )
+          this.sendSoon();
       }),
       workspace.onDidSaveTextDocument((d) => {
         if (d === this.document) void this.sendSaved();
@@ -106,12 +111,60 @@ export class Preview {
   /** Sends the text to show; `another` when it's a different file from the last one sent. */
   private send(another = false): void {
     clearTimeout(this.pending);
-    void this.panel.webview.postMessage({
-      type: "show",
-      text: this.document.getText(),
-      version: this.document.version,
-      another,
+    const doc = this.document;
+    const text = doc.getText();
+    const version = doc.version;
+    void this.kitsFor(doc, text).then((kits) => {
+      if (doc !== this.document || version !== doc.version) return;
+      void this.panel.webview.postMessage({ type: "show", text, version, another, kits });
     });
+  }
+
+  /** The kits files it found for the file on show, so it's sent again when one changes. */
+  private kitUris = new Set<string>();
+
+  /**
+   * The kits a file uses and the kits they use, by name (docs/LANGUAGE.md section 3.1): each is
+   * `Name.genie` in the file's folder, then in a `kits` folder beside it. An open file's text
+   * comes before what's saved.
+   */
+  private async kitsFor(doc: TextDocument, text: string): Promise<Record<string, string>> {
+    const kits: Record<string, string> = {};
+    const tried = new Set<string>();
+    const uris = new Set<string>();
+    for (let round = 0; round < 20; round++) {
+      const wanted = new Set<string>();
+      check(text, {
+        kits: (name) => {
+          if (!(name in kits) && !tried.has(name)) wanted.add(name);
+          return kits[name];
+        },
+      });
+      if (wanted.size === 0) break;
+      for (const name of wanted) {
+        tried.add(name);
+        if (doc.isUntitled) continue;
+        for (const at of [
+          Uri.joinPath(doc.uri, "..", `${name}.genie`),
+          Uri.joinPath(doc.uri, "..", "kits", `${name}.genie`),
+        ]) {
+          const open = workspace.textDocuments.find((d) => d.uri.toString() === at.toString());
+          let found = open?.getText();
+          if (found === undefined) {
+            try {
+              found = new TextDecoder().decode(await workspace.fs.readFile(at));
+            } catch {
+              continue; // not there: try the next place
+            }
+          }
+          kits[name] = found;
+          uris.add(at.toString());
+          break;
+        }
+      }
+    }
+    this.kitUris = uris;
+    return kits;
   }
 
   /**
@@ -137,7 +190,9 @@ export class Preview {
   private async nameVariant(m: { version: number; message: string }): Promise<void> {
     const doc = this.document;
     if (m.version !== doc.version) return;
-    const program = check(doc.getText());
+    const kits = await this.kitsFor(doc, doc.getText());
+    if (m.version !== doc.version) return;
+    const program = check(doc.getText(), { kits: (n) => kits[n] });
     const name = await window.showInputBox({
       title: "Make a variant",
       prompt: m.message,
