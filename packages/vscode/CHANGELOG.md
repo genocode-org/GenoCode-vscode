@@ -1,5 +1,16 @@
 # Changes
 
+## 0.16.0
+
+- Saving a creature writes the version of each kit part, function, pattern or gene it uses on its
+  `use` line (`use Sea tentacle 1`), so a later change to the kit can't change it.
+- Saving a kit that other files use keeps the old code of what they use, and your change becomes
+  the item's next version. A message says what was kept and for whom. Files that use the kit
+  without naming versions get them first, from the kit as it was.
+- When a kit has a newer version of something a creature uses, a note on the `use` line says so,
+  and the light bulb updates it.
+- Uses GenoCode core 0.12.1.
+
 ## 0.15.0
 
 - Kits: a creature that says `use Sea` takes parts, functions, patterns and genes from the kit
