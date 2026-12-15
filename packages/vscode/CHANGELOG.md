@@ -1,5 +1,13 @@
 # Changes
 
+## 0.17.0
+
+- Put a part in a kit: with the cursor in one of a creature's own parts, the light bulb offers
+  "Put tentacle in a kit…". Pick one of your kits or name a new one: the part moves there, with
+  the creature's own functions it calls, and the creature uses it from the kit. It only moves when
+  the creature still looks just the same.
+- Uses GenoCode core 0.12.2.
+
 ## 0.16.0
 
 - Saving a creature writes the version of each kit part, function, pattern or gene it uses on its
