@@ -489,3 +489,47 @@ export function updateActions(
   }
   return actions;
 }
+
+// ---------- putting a part in a kit ----------
+
+/** The command the light bulb's "Put … in a kit…" runs, in the extension: it asks which kit. */
+export const PUT_IN_KIT = "genocode.putInKit";
+/** The server's command that does it, once the kit is chosen. */
+export const MOVE_TO_KIT = "genocode.moveToKit";
+
+/** The creature's own part, function or pattern at `offset`, if it can be put in a kit. */
+export function ownPartAt(program: CheckResult, offset: number): string | undefined {
+  if (program.file.kind !== "creature" || !program.ok) return undefined;
+  const s = program.file.items.find(
+    (s) =>
+      (s.kind === "Part" || s.kind === "Function" || s.kind === "Pattern") &&
+      s.span.start <= offset &&
+      offset <= s.span.end,
+  );
+  return s && (s.kind === "Part" || s.kind === "Function" || s.kind === "Pattern")
+    ? s.name
+    : undefined;
+}
+
+/** "Put tentacle in a kit…", when `range` is in one of the creature's own parts. */
+export function putInKitActions(
+  { document, program }: Checked,
+  range: Range,
+  kits: string[],
+): CodeAction[] {
+  const name = ownPartAt(program, document.offsetAt(range.start));
+  if (name === undefined) return [];
+  const title = `Put ${name} in a kit…`;
+  return [
+    {
+      title,
+      kind: CodeActionKind.RefactorMove,
+      command: { title, command: PUT_IN_KIT, arguments: [document.uri, name, kits] },
+    },
+  ];
+}
+
+/** Where a new kit called `name` goes: in the creature's `kits` folder if it has one, else beside it. */
+export function newKitUri(uri: string, name: string, hasKitsFolder: boolean): string {
+  return new URL(hasKitsFolder ? `kits/${name}.genie` : `${name}.genie`, uri).href;
+}

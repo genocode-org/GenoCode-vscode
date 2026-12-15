@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   checkDocument,
   newerDiagnostics,
+  newKitUri,
+  ownPartAt,
+  putInKitActions,
   savingText,
   smallestEdit,
   updateActions,
@@ -76,5 +79,30 @@ describe("newer versions", () => {
     // Version 2 has no reach, so its setting and the emptied block go.
     expect(text).toBe("creature Squid\n\nuse Sea tentacle 2\n\ntentacle(3)\n");
     expect(newerDiagnostics(checkDocument(doc(text), kits(TWO)))).toEqual([]);
+  });
+});
+
+describe("putting a part in a kit", () => {
+  const OWN =
+    "creature Squid\n\ntentacle(3)\n\npart tentacle(n) {\n  repeat n {\n    lay\n  }\n}\n";
+
+  it("offers it inside one of the creature's own parts", () => {
+    const c = checkDocument(doc(OWN));
+    const inside = { start: { line: 5, character: 2 }, end: { line: 5, character: 2 } };
+    expect(ownPartAt(c.program, c.document.offsetAt(inside.start))).toBe("tentacle");
+    const [action] = putInKitActions(c, inside, ["Sea"]);
+    expect(action!.title).toBe("Put tentacle in a kit…");
+    expect(action!.command).toEqual({
+      title: "Put tentacle in a kit…",
+      command: "genocode.putInKit",
+      arguments: ["file:///f/Squid.genie", "tentacle", ["Sea"]],
+    });
+    const outside = { start: { line: 2, character: 0 }, end: { line: 2, character: 0 } };
+    expect(putInKitActions(c, outside, [])).toEqual([]);
+  });
+
+  it("puts a new kit in the kits folder when there is one", () => {
+    expect(newKitUri("file:///f/Squid.genie", "Sea", true)).toBe("file:///f/kits/Sea.genie");
+    expect(newKitUri("file:///f/Squid.genie", "Sea", false)).toBe("file:///f/Sea.genie");
   });
 });

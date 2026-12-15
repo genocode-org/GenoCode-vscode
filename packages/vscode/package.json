@@ -103,7 +103,7 @@
   },
   "devDependencies": {
     "@genocode/controls": "0.5.0",
-    "@genocode/core": "0.12.1",
+    "@genocode/core": "0.12.2",
     "@genocode/language-server": "0.0.0",
     "@genocode/render": "0.15.0",
     "@types/vscode": "1.97.0",
