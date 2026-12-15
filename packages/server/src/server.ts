@@ -1,6 +1,7 @@
 // The language server: answers an editor's questions about the .genie files it has open.
 
 import {
+  CodeActionKind,
   createConnection,
   ErrorCodes,
   ProposedFeatures,
@@ -9,7 +10,7 @@ import {
   TextDocumentSyncKind,
   type Connection,
 } from "vscode-languageserver/node";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import {
@@ -24,11 +25,16 @@ import {
   highlights,
   hover,
   kitUris,
+  newerDiagnostics,
   references,
   renameTarget,
   renaming,
+  savingText,
+  smallestEdit,
   symbols,
+  updateActions,
   type Checked,
+  type KitUser,
 } from "./service.js";
 
 /** Starts a server on the connection the editor asked for (`--stdio`, `--node-ipc` or a socket). */
@@ -62,9 +68,57 @@ export function startServer(connection: Connection = createConnection(ProposedFe
     return undefined;
   };
 
+  /** The checker's errors and warnings, and notes on kits with newer versions. */
+  const allDiagnostics = (c: Checked) => [...diagnostics(c), ...newerDiagnostics(c)];
+
+  /** A file's text: open in the editor, else on disk. */
+  const textAt = (uri: string): string | undefined => {
+    const open = documents.get(uri);
+    if (open) return open.getText();
+    try {
+      return uri.startsWith("file:") ? readFileSync(fileURLToPath(uri), "utf8") : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const exists = (uri: string) =>
+    documents.get(uri) !== undefined || (uri.startsWith("file:") && existsSync(fileURLToPath(uri)));
+
+  /**
+   * The files that use the kit at `kitUri`: those beside it, and beside its `kits` folder, that
+   * find this very file when they look for `name`. They see the kit as `before`.
+   */
+  const usersOf = (kitUri: string, name: string, before: string): KitUser[] => {
+    const folders = [new URL(".", kitUri)];
+    if (folders[0]!.pathname.endsWith("/kits/")) folders.push(new URL("..", folders[0]!));
+    const users: KitUser[] = [];
+    for (const folder of folders) {
+      let files: string[];
+      try {
+        files = readdirSync(fileURLToPath(folder)).filter((f) => f.endsWith(".genie"));
+      } catch {
+        continue;
+      }
+      for (const f of files) {
+        const uri = new URL(encodeURIComponent(f), folder).href;
+        if (uri === kitUri) continue;
+        const text = textAt(uri);
+        if (text === undefined || !new RegExp(`\\buse\\s+${name}\\b`).test(text)) continue;
+        if (kitUris(uri, name).find(exists) !== kitUri) continue;
+        users.push({ uri, text, kits: (n) => (n === name ? before : kitText(uri, n)) });
+      }
+    }
+    return users;
+  };
+
   connection.onInitialize(() => ({
     capabilities: {
-      textDocumentSync: TextDocumentSyncKind.Incremental,
+      textDocumentSync: {
+        openClose: true,
+        change: TextDocumentSyncKind.Incremental,
+        willSaveWaitUntil: true,
+      },
+      codeActionProvider: { codeActionKinds: [CodeActionKind.QuickFix] },
       hoverProvider: true,
       completionProvider: { triggerCharacters: ["."] },
       documentFormattingProvider: true,
@@ -81,7 +135,7 @@ export function startServer(connection: Connection = createConnection(ProposedFe
 
   documents.onDidChangeContent(({ document }) => {
     const c = checkedOf(document.uri);
-    if (c) void connection.sendDiagnostics({ uri: document.uri, diagnostics: diagnostics(c) });
+    if (c) void connection.sendDiagnostics({ uri: document.uri, diagnostics: allDiagnostics(c) });
     // A kit that changed changes the files that use it: check the other open files again.
     if (c?.program.file.kind !== "kit") return;
     for (const other of documents.all()) {
@@ -89,7 +143,7 @@ export function startServer(connection: Connection = createConnection(ProposedFe
       checked.delete(other.uri);
       const again = checkedOf(other.uri);
       if (again)
-        void connection.sendDiagnostics({ uri: other.uri, diagnostics: diagnostics(again) });
+        void connection.sendDiagnostics({ uri: other.uri, diagnostics: allDiagnostics(again) });
     }
   });
   documents.onDidClose(({ document }) => {
@@ -158,6 +212,59 @@ export function startServer(connection: Connection = createConnection(ProposedFe
       if (answer?.title !== go) return null;
     }
     return { changes: { [textDocument.uri]: result.edits } };
+  });
+
+  // Saving writes versions on `use` lines, and a kit keeps the old versions other files use.
+  documents.onWillSaveWaitUntil(({ document }) => {
+    const c = checkedOf(document.uri);
+    if (!c) return [];
+    const file = c.program.file;
+    let kit: { name: string; before: string; users: KitUser[] } | undefined;
+    if (file.kind === "kit" && document.uri.startsWith("file:")) {
+      let before: string | undefined;
+      try {
+        before = readFileSync(fileURLToPath(document.uri), "utf8");
+      } catch {
+        before = undefined;
+      }
+      if (before !== undefined && before !== document.getText()) {
+        kit = { name: file.name, before, users: usersOf(document.uri, file.name, before) };
+      }
+    }
+    const saving = savingText(document.getText(), (n) => kitText(document.uri, n), kit);
+    // Files that didn't name their versions yet get them, from the kit as it was.
+    for (const p of saving.pinned) {
+      const open = documents.get(p.uri);
+      if (open) {
+        void connection.workspace.applyEdit({ changes: { [p.uri]: smallestEdit(open, p.text) } });
+      } else {
+        try {
+          writeFileSync(fileURLToPath(p.uri), p.text);
+        } catch {
+          // can't be written: it keeps working until the kit's next change
+        }
+      }
+    }
+    if (saving.kept.length > 0) {
+      const who = saving.keptFor.map((u) =>
+        decodeURIComponent(
+          u
+            .split("/")
+            .pop()!
+            .replace(/\.genie$/, ""),
+        ),
+      );
+      const names = [...new Set(saving.kept.map((k) => k.name))].join(", ");
+      void connection.window.showInformationMessage(
+        `${who.join(", ")} ${who.length === 1 ? "uses" : "use"} the old ${names}, so the kit keeps ${saving.kept.length === 1 ? "it" : "them"} as ${saving.kept.length === 1 ? "it was" : "they were"}: ${saving.kept.map((k) => (k.becomes === undefined ? `${k.name} stays in the kit` : `your new ${k.name} is saved as version ${k.becomes}`)).join(", ")}. New creatures get the newest.`,
+      );
+    }
+    return smallestEdit(document, saving.text);
+  });
+
+  connection.onCodeAction(({ textDocument, range }) => {
+    const c = checkedOf(textDocument.uri);
+    return c ? updateActions(c, range, (n) => kitText(textDocument.uri, n)) : [];
   });
 
   connection.onDocumentColor(({ textDocument }) => {

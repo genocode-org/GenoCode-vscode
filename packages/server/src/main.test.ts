@@ -1,7 +1,11 @@
 // Runs the built server (dist/main.js) as an editor would, over stdio.
 
 import { spawn, type ChildProcess } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { TextDocument } from "vscode-languageserver-textdocument";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const MAIN = fileURLToPath(new URL("../dist/main.js", import.meta.url));
@@ -55,7 +59,7 @@ class Client {
 interface Message {
   id?: number;
   method?: string;
-  params?: { uri?: string; diagnostics?: { message: string }[] };
+  params?: { uri?: string; diagnostics?: { message: string }[]; message?: string };
   result?: unknown;
 }
 
@@ -150,5 +154,43 @@ describe("the language server", () => {
       position: { line: 1, character: 9 },
     })) as { contents: { value: string } };
     expect(floor.contents.value).toContain("floor(x)");
+  });
+
+  it("keeps the old version of a kit item another file uses, when the kit is saved", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "genocode-kits-"));
+    try {
+      const sea = "kit Sea\n\npart fin() {\n  lay { grow 1 }\n}\n";
+      const squid = "creature Squid\n\nuse Sea\n\nfin()\n";
+      writeFileSync(join(folder, "Sea.genie"), sea);
+      writeFileSync(join(folder, "Squid.genie"), squid);
+      const uri = pathToFileURL(join(folder, "Sea.genie")).href;
+      const changed = sea.replace("grow 1", "grow 2");
+      client.send({
+        method: "textDocument/didOpen",
+        params: { textDocument: { uri, languageId: "genocode", version: 1, text: changed } },
+      });
+      const edits = (await client.request("textDocument/willSaveWaitUntil", {
+        textDocument: { uri },
+        reason: 1,
+      })) as { newText: string }[];
+      expect(edits).toHaveLength(1);
+      const saved = TextDocument.applyEdits(
+        TextDocument.create(uri, "genocode", 1, changed),
+        edits as never,
+      );
+      expect(saved).toBe(
+        "kit Sea\n\npart fin() {\n  lay { grow 1 }\n}\n\npart fin() version 2 {\n  lay { grow 2 }\n}\n",
+      );
+      // Squid named no version: it now names the one it used, which the kit keeps.
+      expect(readFileSync(join(folder, "Squid.genie"), "utf8")).toBe(
+        "creature Squid\n\nuse Sea fin 1\n\nfin()\n",
+      );
+      const told = await client.wait((m) => m.method === "window/showMessageRequest");
+      expect(told.params?.message).toBe(
+        "Squid uses the old fin, so the kit keeps it as it was: your new fin is saved as version 2. New creatures get the newest.",
+      );
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 });
