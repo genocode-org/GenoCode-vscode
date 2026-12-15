@@ -32,6 +32,10 @@ class Client {
         ) as Message;
         this.buffer = this.buffer.subarray(end + 4 + length);
         this.received.push(message);
+        // The server asks the editor to change files: it agrees, as an editor would.
+        if (message.method === "workspace/applyEdit" && message.id !== undefined) {
+          this.send({ id: message.id, result: { applied: true } });
+        }
         const i = this.waiting.findIndex((w) => w.test(message));
         if (i >= 0) this.waiting.splice(i, 1)[0]!.resolve(message);
       }
@@ -189,6 +193,44 @@ describe("the language server", () => {
       expect(told.params?.message).toBe(
         "Squid uses the old fin, so the kit keeps it as it was: your new fin is saved as version 2. New creatures get the newest.",
       );
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it("puts a creature's part in a new kit beside it", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "genocode-put-"));
+    try {
+      const squid =
+        "creature Squid\n\ntentacle(3)\n\npart tentacle(n) {\n  repeat n {\n    forward 1\n    lay\n  }\n}\n";
+      writeFileSync(join(folder, "Squid.genie"), squid);
+      const uri = pathToFileURL(join(folder, "Squid.genie")).href;
+      client.send({
+        method: "textDocument/didOpen",
+        params: { textDocument: { uri, languageId: "genocode", version: 1, text: squid } },
+      });
+      const actions = (await client.request("textDocument/codeAction", {
+        textDocument: { uri },
+        range: { start: { line: 5, character: 2 }, end: { line: 5, character: 2 } },
+        context: { diagnostics: [] },
+      })) as { title: string }[];
+      expect(actions.map((a) => a.title)).toContain("Put tentacle in a kit…");
+      const result = await client.request("workspace/executeCommand", {
+        command: "genocode.moveToKit",
+        arguments: [uri, "tentacle", "Sea"],
+      });
+      expect(result).toEqual({ kitUri: pathToFileURL(join(folder, "Sea.genie")).href });
+      expect(readFileSync(join(folder, "Sea.genie"), "utf8")).toBe(
+        "kit Sea\n\npart tentacle(n) {\n  repeat n {\n    forward 1\n    lay\n  }\n}\n",
+      );
+      const edit = await client.wait((m) => m.method === "workspace/applyEdit");
+      const changes = (edit.params as unknown as { edit: { changes: Record<string, unknown[]> } })
+        .edit.changes[uri]!;
+      const after = TextDocument.applyEdits(
+        TextDocument.create(uri, "genocode", 1, squid),
+        changes as never,
+      );
+      expect(after).toBe("creature Squid\n\nuse Sea\n\ntentacle(3)\n");
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }

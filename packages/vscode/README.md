@@ -22,6 +22,10 @@ dance to music. Creature files end in `.genie`.
   that other files use keeps the old code of what they use, and your change becomes the next
   version. When a kit has a newer version of something a creature uses, a note on the `use` line
   says so, and the light bulb updates it.
+- **Put a part in a kit:** with the cursor in one of a creature's own parts, the light bulb offers
+  "Put tentacle in a kit…". Pick one of your kits or name a new one: the part moves there, with
+  the creature's own functions it calls, and the creature uses it from the kit. It only moves when
+  the creature still looks just the same.
 - **Colours** for keywords, genes, parts, built-in functions, colour names, numbers and comments.
 - **Errors as you type**, with the same checker the GenoCode app uses.
 - **Help on hover** for every keyword, built-in, gene and part, with a link to its section of the

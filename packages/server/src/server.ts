@@ -10,9 +10,10 @@ import {
   TextDocumentSyncKind,
   type Connection,
 } from "vscode-languageserver/node";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { TextDocument } from "vscode-languageserver-textdocument";
+import { moveToKit } from "@genocode/core";
 import {
   checkDocument,
   colourChoices,
@@ -25,7 +26,10 @@ import {
   highlights,
   hover,
   kitUris,
+  MOVE_TO_KIT,
   newerDiagnostics,
+  newKitUri,
+  putInKitActions,
   references,
   renameTarget,
   renaming,
@@ -111,14 +115,80 @@ export function startServer(connection: Connection = createConnection(ProposedFe
     return users;
   };
 
+  /** The kits a file can find: `.genie` files that start with `kit`, beside it or in its `kits` folder. */
+  const kitsNear = (uri: string): string[] => {
+    const names = new Set<string>();
+    for (const folder of [new URL(".", uri), new URL("kits/", uri)]) {
+      let files: string[];
+      try {
+        files = readdirSync(fileURLToPath(folder)).filter((f) => f.endsWith(".genie"));
+      } catch {
+        continue;
+      }
+      for (const f of files) {
+        const text = textAt(new URL(encodeURIComponent(f), folder).href);
+        if (text !== undefined && /^\s*kit\s/.test(text)) names.add(f.replace(/\.genie$/, ""));
+      }
+    }
+    return [...names].sort((a, b) => a.localeCompare(b));
+  };
+
+  /**
+   * Puts the creature's part `item` in the kit `name`: found where the creature would look, or
+   * new beside it (in its `kits` folder if it has one). The kit is written, the creature edited.
+   */
+  const putInKit = async (
+    uri: string,
+    item: string,
+    name: string,
+  ): Promise<{ kitUri: string } | { problem: string }> => {
+    const c = checkedOf(uri);
+    if (!c || !uri.startsWith("file:")) return { problem: "Save the creature as a file first." };
+    const found = kitUris(uri, name).find(exists);
+    let kitsFolder = false;
+    try {
+      kitsFolder = statSync(fileURLToPath(new URL("kits/", uri))).isDirectory();
+    } catch {
+      kitsFolder = false;
+    }
+    const kitUri = found ?? newKitUri(uri, name, kitsFolder);
+    const kitBefore = found ? textAt(found) : undefined;
+    if (kitBefore !== undefined && !/^\s*kit\s/.test(kitBefore)) {
+      return { problem: `${name}.genie isn't a kit. Pick another name.` };
+    }
+    const moved = moveToKit(c.program, item, name, kitBefore, (n) => kitText(uri, n));
+    if ("problem" in moved) return moved;
+    const openKit = documents.get(kitUri);
+    if (openKit) {
+      await connection.workspace.applyEdit({
+        changes: { [kitUri]: smallestEdit(openKit, moved.kit) },
+      });
+    } else {
+      writeFileSync(fileURLToPath(kitUri), moved.kit);
+    }
+    await connection.workspace.applyEdit({
+      changes: { [uri]: smallestEdit(c.document, moved.text) },
+    });
+    return { kitUri };
+  };
+
+  connection.onExecuteCommand(async ({ command, arguments: args }) => {
+    if (command !== MOVE_TO_KIT || !args) return undefined;
+    const [uri, item, name] = args as [string, string, string];
+    return putInKit(uri, item, name);
+  });
+
   connection.onInitialize(() => ({
     capabilities: {
+      executeCommandProvider: { commands: [MOVE_TO_KIT] },
       textDocumentSync: {
         openClose: true,
         change: TextDocumentSyncKind.Incremental,
         willSaveWaitUntil: true,
       },
-      codeActionProvider: { codeActionKinds: [CodeActionKind.QuickFix] },
+      codeActionProvider: {
+        codeActionKinds: [CodeActionKind.QuickFix, CodeActionKind.RefactorMove],
+      },
       hoverProvider: true,
       completionProvider: { triggerCharacters: ["."] },
       documentFormattingProvider: true,
@@ -264,7 +334,11 @@ export function startServer(connection: Connection = createConnection(ProposedFe
 
   connection.onCodeAction(({ textDocument, range }) => {
     const c = checkedOf(textDocument.uri);
-    return c ? updateActions(c, range, (n) => kitText(textDocument.uri, n)) : [];
+    if (!c) return [];
+    return [
+      ...updateActions(c, range, (n) => kitText(textDocument.uri, n)),
+      ...putInKitActions(c, range, kitsNear(textDocument.uri)),
+    ];
   });
 
   connection.onDocumentColor(({ textDocument }) => {
