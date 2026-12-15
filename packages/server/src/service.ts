@@ -2,8 +2,17 @@
 // tested without an editor. Everything comes from @genocode/core, the same code the web app uses.
 
 import {
+  applyTextEdits,
   check,
   colourLiterals,
+  keepVersions,
+  kitNeeds,
+  newerItems,
+  pinEdits,
+  staleSettingEdits,
+  updateEdits,
+  type KeptVersion,
+  type NewerItem,
   completionsAt,
   formatText,
   geneRange,
@@ -23,6 +32,8 @@ import {
   type Stmt,
 } from "@genocode/core";
 import {
+  CodeActionKind,
+  type CodeAction,
   type Color,
   type ColorInformation,
   type ColorPresentation,
@@ -344,4 +355,137 @@ export function colourChoices(
       out.push({ label: text, textEdit: { range, newText: text } });
   }
   return out;
+}
+
+// ---------- kit versions (docs/LANGUAGE.md section 3.1) ----------
+
+/**
+ * The one edit that turns the document's text into `text`: only the part that differs, so the
+ * cursor and the rest of the file stay where they are. None when they're the same.
+ */
+export function smallestEdit(document: TextDocument, text: string): TextEdit[] {
+  const old = document.getText();
+  if (old === text) return [];
+  let start = 0;
+  while (start < old.length && start < text.length && old[start] === text[start]) start++;
+  let end = 0;
+  while (
+    end < old.length - start &&
+    end < text.length - start &&
+    old[old.length - 1 - end] === text[text.length - 1 - end]
+  ) {
+    end++;
+  }
+  return [
+    {
+      range: { start: document.positionAt(start), end: document.positionAt(old.length - end) },
+      newText: text.slice(start, text.length - end),
+    },
+  ];
+}
+
+/** A file that uses a kit being saved, and how it finds kits, with that kit as it was before. */
+export interface KitUser {
+  uri: string;
+  text: string;
+  kits: (name: string) => string | undefined;
+}
+
+/** What saving a file changes, besides the file. */
+export interface Saving {
+  /** The text to save. */
+  text: string;
+  /** For a kit: the items kept as they were, because other files use them. */
+  kept: KeptVersion[];
+  /** The files that use those items. */
+  keptFor: string[];
+  /** Files that use the kit without naming versions, with them named: to save as well. */
+  pinned: { uri: string; text: string }[];
+}
+
+/**
+ * Gets a file ready to save. Its `use` lines name the version of each item it needs, so a later
+ * change to a kit can't change it. A kit saved over `before` keeps the old code of each changed
+ * item that one of `users` uses, and the change becomes the item's next version; users that
+ * don't name their versions yet get them, from the kit as it was.
+ */
+export function savingText(
+  text: string,
+  kits: (name: string) => string | undefined,
+  kit?: { name: string; before: string; users: KitUser[] },
+): Saving {
+  const saving: Saving = { text, kept: [], keptFor: [], pinned: [] };
+  if (kit) {
+    const needs = new Map<string, Map<string, number>>();
+    for (const user of kit.users) {
+      const program = check(user.text, { kits: user.kits });
+      for (const [use, items] of kitNeeds(program)) {
+        if (use.name !== kit.name || use.from !== "library") continue;
+        needs.set(user.uri, items);
+        const pinned = applyTextEdits(user.text, pinEdits(program));
+        if (pinned !== user.text) saving.pinned.push({ uri: user.uri, text: pinned });
+      }
+    }
+    const result = keepVersions(kit.before, text, (item, version) =>
+      [...needs.values()].some((items) => items.get(item) === version),
+    );
+    saving.text = applyTextEdits(text, result.edits);
+    saving.kept = result.kept;
+    saving.keptFor = [...needs]
+      .filter(([, items]) => result.kept.some((k) => items.get(k.name) === k.kept))
+      .map(([uri]) => uri);
+  }
+  saving.text = applyTextEdits(saving.text, pinEdits(check(saving.text, { kits })));
+  return saving;
+}
+
+/** Notes on `use` lines whose kit has newer versions of what they name. */
+export function newerDiagnostics({ document, program }: Checked): Diagnostic[] {
+  return newerItems(program).map((n) => {
+    const pin = n.kit.use.pins.find((p) => p.name === n.name)!;
+    return {
+      range: rangeOf(document, { start: pin.nameSpan.start, end: pin.versionSpan.end }),
+      severity: DiagnosticSeverity.Information,
+      message: `The kit ${n.kit.name} has a newer ${n.name}: version ${n.newest}. The light bulb can update it, if you want the new one.`,
+      source: "genocode",
+    };
+  });
+}
+
+/** The text with `items` moved to their newest versions, and settings they no longer have taken out. */
+function updated(
+  program: CheckResult,
+  items: NewerItem[],
+  kits: (name: string) => string | undefined,
+): string {
+  const text = applyTextEdits(program.text, updateEdits(items));
+  return applyTextEdits(text, staleSettingEdits(check(text, { kits })));
+}
+
+/** Quick fixes that update the versions named in `range` (and one that updates them all). */
+export function updateActions(
+  { document, program }: Checked,
+  range: Range,
+  kits: (name: string) => string | undefined,
+): CodeAction[] {
+  const from = document.offsetAt(range.start);
+  const to = document.offsetAt(range.end);
+  const all = newerItems(program);
+  const here = all.filter((n) => {
+    const pin = n.kit.use.pins.find((p) => p.name === n.name)!;
+    return pin.nameSpan.start <= to && from <= pin.versionSpan.end;
+  });
+  const actions: CodeAction[] = here.map((n) => ({
+    title: `Update ${n.name} to version ${n.newest}`,
+    kind: CodeActionKind.QuickFix,
+    edit: { changes: { [document.uri]: smallestEdit(document, updated(program, [n], kits)) } },
+  }));
+  if (here.length > 0 && all.length > 1) {
+    actions.push({
+      title: "Update everything from kits to the newest versions",
+      kind: CodeActionKind.QuickFix,
+      edit: { changes: { [document.uri]: smallestEdit(document, updated(program, all, kits)) } },
+    });
+  }
+  return actions;
 }

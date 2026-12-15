@@ -17,6 +17,11 @@ dance to music. Creature files end in `.genie`.
 - **Kits:** a creature that says `use Sea` finds the kit in `Sea.genie` beside it, or in a `kits`
   folder beside it, for its errors and its preview. Edit the kit in another tab and the creature
   follows, even before you save.
+- **Kit versions on save:** saving a creature writes the version of each kit part it uses on its
+  `use` line (`use Sea tentacle 1`), so a later change to the kit can't change it. Saving a kit
+  that other files use keeps the old code of what they use, and your change becomes the next
+  version. When a kit has a newer version of something a creature uses, a note on the `use` line
+  says so, and the light bulb updates it.
 - **Colours** for keywords, genes, parts, built-in functions, colour names, numbers and comments.
 - **Errors as you type**, with the same checker the GenoCode app uses.
 - **Help on hover** for every keyword, built-in, gene and part, with a link to its section of the
