@@ -1,5 +1,11 @@
 # Changes
 
+## 0.17.1
+
+- Knows `shuffle variants`, the creature line that makes Morph and Dance show the variants in a
+  random order: no more error on it, and hovering over it explains it.
+- Uses GenoCode core 0.13.0, render 0.16.0 and controls 0.6.0.
+
 ## 0.17.0
 
 - Put a part in a kit: with the cursor in one of a creature's own parts, the light bulb offers
