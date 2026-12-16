@@ -4,8 +4,8 @@
 
 The VS Code extension and language server for [GenoCode](https://github.com/genocode-org/GenoCode):
 colours, errors as you type, help on hover, completion, go to definition, find references, rename,
-colour swatches and a colour picker, outline, folding and formatting for `.genie` files, and a live
-3D preview. Both are built on [`@genocode/core`](https://www.npmjs.com/package/@genocode/core), the same
+colour swatches and a colour picker, outline, folding and formatting for `.genie` files, kits
+(finding them, kit versions on save, and putting a part in a kit), and a live 3D preview. Both are built on [`@genocode/core`](https://www.npmjs.com/package/@genocode/core), the same
 parser, checker and formatter the web app uses.
 
 | Package                              | What it is                                                                          |
@@ -48,7 +48,7 @@ Contributions follow GenoCode's
 ## Releasing
 
 Bump `version` in `packages/vscode/package.json`, add the changes to
-`packages/vscode/CHANGELOG.md`, commit, and push a tag with the same version, such as `v0.14.3`.
+`packages/vscode/CHANGELOG.md`, commit, and push a tag with the same version, such as `v0.17.2`.
 The release workflow publishes the extension to the VS Code Marketplace and Open VSX, and attaches
 the `.vsix` to a GitHub release.
 
