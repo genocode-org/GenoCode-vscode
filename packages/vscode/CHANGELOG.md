@@ -1,5 +1,11 @@
 # Changes
 
+## 0.17.2
+
+- Uses version 12 of the VS Code language client, which brings fixes for two security warnings
+  in the glob-pattern library it uses. Nothing changes in how the extension works.
+- The README now explains kits.
+
 ## 0.17.1
 
 - Knows `shuffle variants`, the creature line that makes Morph and Dance show the variants in a
