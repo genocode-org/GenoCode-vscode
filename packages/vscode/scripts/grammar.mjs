@@ -90,6 +90,25 @@ const KIT_WORDS = [
   },
 ];
 
+/** The turning words (section 11.3). They aren't keywords: `turn` and its direction are coloured
+ * together, and `left` or `right` after `roll` only when an angle follows, as core reads them. */
+const TURN_WORDS = [
+  {
+    match: "\\b(turn)\\s+(up|down|left|right)\\b",
+    captures: {
+      1: { name: "keyword.other.command.genocode" },
+      2: { name: "keyword.other.command.genocode" },
+    },
+  },
+  {
+    match: "\\b(roll)\\s+(left|right)\\b(?=\\s+(?!and\\b|or\\b|//|/\\*)[\\p{L}_\\d.(#])",
+    captures: {
+      1: { name: "keyword.other.command.genocode" },
+      2: { name: "keyword.other.command.genocode" },
+    },
+  },
+];
+
 const words = (list) => `\\b(?:${[...list].sort((a, b) => b.length - a.length).join("|")})\\b`;
 
 /** The grammar, as the JSON VS Code reads. */
@@ -188,6 +207,7 @@ export function grammar() {
           { include: "#members" },
           ...PATTERN_WORDS,
           ...KIT_WORDS,
+          ...TURN_WORDS,
           ...Object.entries(KEYWORD_GROUPS).map(([scope, list]) => ({
             match: words(list),
             name: `${scope}.genocode`,

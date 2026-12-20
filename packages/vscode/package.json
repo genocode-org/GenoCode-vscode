@@ -1,7 +1,7 @@
 {
   "name": "genocode",
   "displayName": "GenoCode",
-  "version": "0.17.2",
+  "version": "0.17.3",
   "private": true,
   "description": "Grow generative art creatures in VS Code: a live 3D preview, highlighting, errors as you type, help on hover, completion, rename, colour pickers, outline and formatting for .genie files.",
   "publisher": "genocode",
@@ -103,7 +103,7 @@
   },
   "devDependencies": {
     "@genocode/controls": "0.6.0",
-    "@genocode/core": "0.13.0",
+    "@genocode/core": "0.13.2",
     "@genocode/language-server": "0.0.0",
     "@genocode/render": "0.16.0",
     "@types/vscode": "1.97.0",
