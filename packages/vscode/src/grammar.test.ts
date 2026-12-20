@@ -116,6 +116,23 @@ describe("the grammar", () => {
     expect(scopeOf("let spin = 1", "spin")).toBe("variable.other.declaration");
   });
 
+  it("colours the turning words, but not names called left or turn", () => {
+    expect(colours("turn up 30")).toEqual([
+      ["turn", "keyword.other.command"],
+      ["up", "keyword.other.command"],
+      ["30", "constant.numeric"],
+    ]);
+    expect(scopeOf("  turn left a", "left")).toBe("keyword.other.command");
+    expect(scopeOf("roll left 30", "left")).toBe("keyword.other.command");
+    expect(scopeOf("roll right (1 + 2)", "right")).toBe("keyword.other.command");
+    // Here `left` is a name in the angle, as core reads it.
+    expect(scopeOf("roll left", "left")).not.toBe("keyword.other.command");
+    expect(scopeOf("roll left - 5", "left")).not.toBe("keyword.other.command");
+    expect(scopeOf("roll left -5", "left")).not.toBe("keyword.other.command");
+    expect(scopeOf("roll left // a comment", "left")).not.toBe("keyword.other.command");
+    expect(scopeOf("let turn = 2", "turn")).not.toBe("keyword.other.command");
+  });
+
   it("colours kits", () => {
     expect(colours("use Sea tentacle 2 {")[0]).toEqual(["use", "storage.type"]);
     expect(colours("kit Sea")).toEqual([

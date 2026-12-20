@@ -1,5 +1,12 @@
 # Changes
 
+## 0.17.3
+
+- Knows the turning words `turn up`, `turn down`, `turn left`, `turn right`, `roll left` and
+  `roll right`: they're coloured, the preview draws them, and hovering over them explains them.
+  `pitch`, `yaw` and `roll` work as before.
+- Uses GenoCode core 0.13.2.
+
 ## 0.17.2
 
 - Uses version 12 of the VS Code language client, which brings fixes for two security warnings
