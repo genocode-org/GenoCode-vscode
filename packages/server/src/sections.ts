@@ -33,7 +33,7 @@ export const SECTIONS: ReadonlyMap<string, string> = new Map([
   ["11.5", "115-branches"],
   ["11.6", "116-symmetry"],
   ["11.7", "117-the-shape-transform"],
-  ["11.8", "118-the-focus-point"],
+  ["11.8", "118-the-focus-point-and-the-camera"],
   ["11.9", "119-common-surprises"],
   ["12", "12-shapes"],
   ["12.1", "121-strokes"],

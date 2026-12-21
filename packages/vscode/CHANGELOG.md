@@ -1,5 +1,12 @@
 # Changes
 
+## 0.17.4
+
+- Knows `camera`, which puts the camera where the turtle is, looking at the focus point: it's
+  coloured, hovering over it explains it, and the preview shows the creature from its own camera.
+  Dragging still turns the view, and resetting the view goes back to the creature's camera.
+- Uses GenoCode core 0.14.0, render 0.17.0 and controls 0.7.0.
+
 ## 0.17.3
 
 - Knows the turning words `turn up`, `turn down`, `turn left`, `turn right`, `roll left` and
