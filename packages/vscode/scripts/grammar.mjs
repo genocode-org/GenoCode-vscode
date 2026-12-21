@@ -109,6 +109,15 @@ const TURN_WORDS = [
   },
 ];
 
+/** `camera` (section 11.8) is a word only on a line of its own, as core reads it; elsewhere it's an
+ * ordinary name, such as a gene called `camera`. */
+const CAMERA_WORD = [
+  {
+    match: "(?:^|(?<=[{;]))\\s*\\b(camera)\\b(?=\\s*(?:$|//|/\\*|;|\\}))",
+    captures: { 1: { name: "keyword.other.command.genocode" } },
+  },
+];
+
 const words = (list) => `\\b(?:${[...list].sort((a, b) => b.length - a.length).join("|")})\\b`;
 
 /** The grammar, as the JSON VS Code reads. */
@@ -208,6 +217,7 @@ export function grammar() {
           ...PATTERN_WORDS,
           ...KIT_WORDS,
           ...TURN_WORDS,
+          ...CAMERA_WORD,
           ...Object.entries(KEYWORD_GROUPS).map(([scope, list]) => ({
             match: words(list),
             name: `${scope}.genocode`,

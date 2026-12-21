@@ -301,8 +301,8 @@ function paint(
       ? build(program, options)
       : kind === "pattern"
         ? build(ballWearing(program), options)
-        : { shapes: [], diagnostics: [], focus: undefined };
-  view.setCreature(built.shapes, keepView, built.focus);
+        : { shapes: [], diagnostics: [], focus: undefined, camera: undefined };
+  view.setCreature(built.shapes, keepView, built.focus, built.camera);
   if (!keepView && side) view.viewFrom(side);
   view.setBackground(kind === "pattern" ? undefined : buildBackground(program, options).fill);
   return built;

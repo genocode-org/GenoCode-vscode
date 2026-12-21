@@ -116,6 +116,15 @@ describe("the grammar", () => {
     expect(scopeOf("let spin = 1", "spin")).toBe("variable.other.declaration");
   });
 
+  it("colours `camera` on a line of its own, but not a name called camera", () => {
+    expect(colours("camera")).toEqual([["camera", "keyword.other.command"]]);
+    expect(scopeOf("  camera // from here", "camera")).toBe("keyword.other.command");
+    expect(scopeOf("branch { camera }", "camera")).toBe("keyword.other.command");
+    expect(scopeOf("forward camera", "camera")).not.toBe("keyword.other.command");
+    expect(scopeOf("let camera = 3", "camera")).not.toBe("keyword.other.command");
+    expect(scopeOf("camera()", "camera")).not.toBe("keyword.other.command");
+  });
+
   it("colours the turning words, but not names called left or turn", () => {
     expect(colours("turn up 30")).toEqual([
       ["turn", "keyword.other.command"],
