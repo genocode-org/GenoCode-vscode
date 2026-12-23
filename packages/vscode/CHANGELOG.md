@@ -1,5 +1,10 @@
 # Changes
 
+## 0.17.5
+
+- Formatting writes every variant with one gene per line, however few genes it sets.
+- Uses GenoCode core 0.14.2.
+
 ## 0.17.4
 
 - Knows `camera`, which puts the camera where the turtle is, looking at the focus point: it's

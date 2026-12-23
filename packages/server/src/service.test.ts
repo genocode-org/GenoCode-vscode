@@ -43,7 +43,9 @@ part whorl(scale) {
   lay
 }
 
-variant Big { rings = 6 }
+variant Big {
+  rings = 6
+}
 
 background {
   gene top = hsv(250, 0.5, 0.2) in hsv(0, 0, 0)..hsv(360, 1, 1)
@@ -238,7 +240,7 @@ describe("names", () => {
     expect(lines(references(c, at(d, "whorl(1)"), true))).toEqual([8, 11]);
     expect(lines(references(c, at(d, "whorl(1)"), false))).toEqual([8]);
     // The variant sets `rings` too.
-    expect(lines(references(c, at(d, "rings"), true))).toEqual([3, 7, 18]);
+    expect(lines(references(c, at(d, "rings"), true))).toEqual([3, 7, 19]);
   });
 
   it("highlights the declaration as written and the uses as read", () => {
