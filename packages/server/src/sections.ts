@@ -63,7 +63,7 @@ export const SECTIONS: ReadonlyMap<string, string> = new Map([
   ["20", "20-building-a-creature"],
   ["21", "21-blocks"],
   ["22", "22-grammar"],
-  ["23", "23-not-yet-settled"],
+  ["23", "23-possible-additions"],
 ]);
 
 /** A link to a section of the guide, such as `18.1`. */

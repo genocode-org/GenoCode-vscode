@@ -1,5 +1,16 @@
 # Changes
 
+## 0.17.6
+
+- A creature can use a built-in name, such as `wave` or `white`, for its own gene, variable, part,
+  function or pattern, and its own then wins.
+- Knows `gene seed = 42`, which picks a creature's random numbers.
+- Blending with white, grey or black keeps the hue of the other colour, so some creatures change
+  colour slightly.
+- Warns about a `texture` that only a stroke is laid with, because strokes don't show textures.
+- Uses GenoCode core 0.15.0, render 0.18.0 and controls 0.8.0.
+- Updates two libraries, minimatch and parse5, to fix security warnings.
+
 ## 0.17.5
 
 - Formatting writes every variant with one gene per line, however few genes it sets.
